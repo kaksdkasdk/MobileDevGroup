@@ -1,15 +1,15 @@
-// Basic test: checks that the app starts and shows the home screen.
+// Basic test: checks that the login page shows up.
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:personal_calander/main.dart';
+import 'package:personal_calander/screens/login.dart';
 
 void main() {
-  testWidgets('App starts on the home screen', (WidgetTester tester) async {
-    await tester.pumpWidget(const MyApp());
+  testWidgets('Login page shows the app name', (WidgetTester tester) async {
+    await tester.pumpWidget(const MaterialApp(home: LoginScreen()));
 
-    expect(find.text('My planner'), findsOneWidget);
-    expect(find.byIcon(Icons.settings), findsOneWidget);
+    expect(find.text('DC Planner'), findsOneWidget);
+    expect(find.text('Log in'), findsOneWidget);
   });
 }
