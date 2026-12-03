@@ -24,25 +24,32 @@ class _TodoScreenState extends State<TodoScreen> {
   void _add() {
     final String text = _controller.text.trim();
     if (text.isEmpty) return;
-    setState(() => AppData.todos.add(TodoItem(text)));
+    final TodoItem item = TodoItem(text);
+    setState(() => AppData.todos.add(item));
+    AppData.saveTodo(item);
     _controller.clear();
   }
 
   // Check or uncheck a to-do
   void _toggle(TodoItem item, bool? value) {
     setState(() => item.done = value ?? false);
+    AppData.saveTodo(item);
   }
 
   // Delete a to-do (with an Undo button)
   void _delete(TodoItem item) {
     final int index = AppData.todos.indexOf(item);
     setState(() => AppData.todos.remove(item));
+    AppData.deleteTodo(item);
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text('Deleted "${item.title}"'),
         action: SnackBarAction(
           label: 'Undo',
-          onPressed: () => setState(() => AppData.todos.insert(index, item)),
+          onPressed: () {
+            setState(() => AppData.todos.insert(index, item));
+            AppData.saveTodo(item); // puts it back in Firebase
+          },
         ),
       ),
     );
