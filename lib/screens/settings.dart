@@ -1,3 +1,4 @@
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import '../classes/app_data.dart';
 
@@ -15,6 +16,20 @@ class _SettingsScreenState extends State<SettingsScreen> {
   // The choices for the two dropdowns (in minutes)
   final List<int> _reminderOptions = [0, 5, 10, 15, 30, 60];
   final List<int> _postponeOptions = [5, 10, 15, 30, 60];
+
+  // Changes a setting, redraws the screen, and saves to Firebase
+  void _update(VoidCallback change) {
+    setState(change);
+    AppData.saveSettings();
+  }
+
+  // Logs out and goes back to the login page
+  Future<void> _logOut() async {
+    // Close this screen (and any others) so the login page can show
+    Navigator.of(context).popUntil((route) => route.isFirst);
+    await FirebaseAuth.instance.signOut();
+    AppData.clear();
+  }
 
   String _reminderLabel(int minutes) {
     if (minutes == 0) return 'At start time';
@@ -69,6 +84,32 @@ class _SettingsScreenState extends State<SettingsScreen> {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
+          // ----- ACCOUNT -----
+          _sectionTitle('ACCOUNT'),
+          _card([
+            Row(
+              children: [
+                const Icon(Icons.person_outline),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    FirebaseAuth.instance.currentUser?.email ?? 'Not logged in',
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            SizedBox(
+              width: double.infinity,
+              child: OutlinedButton.icon(
+                onPressed: _logOut,
+                icon: const Icon(Icons.logout),
+                label: const Text('Log out'),
+              ),
+            ),
+          ]),
+
           // ----- NOTIFICATIONS -----
           _sectionTitle('NOTIFICATIONS'),
           _card([
@@ -76,7 +117,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               title: const Text('Enable notifications'),
               value: AppData.notificationsEnabled,
               onChanged: (value) =>
-                  setState(() => AppData.notificationsEnabled = value ?? false),
+                  _update(() => AppData.notificationsEnabled = value ?? false),
               contentPadding: EdgeInsets.zero,
             ),
             _label('Default reminder'),
@@ -91,7 +132,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   .toList(),
               // Turned off when notifications are disabled
               onChanged: AppData.notificationsEnabled
-                  ? (value) => setState(
+                  ? (value) => _update(
                       () => AppData.defaultReminderMinutes = value ?? 10)
                   : null,
             ),
@@ -111,7 +152,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       ))
                   .toList(),
               onChanged: (value) =>
-                  setState(() => AppData.defaultPostponeMinutes = value ?? 15),
+                  _update(() => AppData.defaultPostponeMinutes = value ?? 15),
             ),
             const SizedBox(height: 16),
             _label('Daily time to plan: ${AppData.dailyPlanHours.round()} h'),
@@ -123,6 +164,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
               label: '${AppData.dailyPlanHours.round()} h',
               onChanged: (value) =>
                   setState(() => AppData.dailyPlanHours = value),
+              // Save to Firebase when the user lets go of the slider
+              onChangeEnd: (_) => AppData.saveSettings(),
             ),
           ]),
 
