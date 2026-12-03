@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
+import 'package:personal_calander/components/TimeTable.dart';
 import 'screens/calander.dart';
 import 'screens/new_task.dart';
-import 'screens/todays_schedule.dart';
 import 'screens/settings.dart';
 import 'screens/task_details.dart';
 import 'screens/todo.dart';
 import 'classes/app_data.dart';
+import 'package:timeline_tile/timeline_tile.dart';
+
 
 void main() {
   runApp(const MyApp());
@@ -47,101 +49,80 @@ class MyHomePage extends StatefulWidget {
 }
 
 class _MyHomePageState extends State<MyHomePage> {
-  
-
-  
-
   @override
   Widget build(BuildContext context) {
-    
     return Scaffold(
       appBar: AppBar(
-        
         backgroundColor: Theme.of(context).colorScheme.inversePrimary,
-        
         title: Text(widget.title),
         actions: [
           // To-do screen
           IconButton(
-            tooltip: 'To-do',
+            tooltip: 'Update Checklist',
             icon: const Icon(Icons.checklist),
-            onPressed: () {
-              Navigator.of(context).push(
-                MaterialPageRoute<void>(builder: (_) => const TodoScreen()),
-              );
-            },
-          ),
-          // TEMP: opens the first task so the Task screen can be tested.
-          // Remove this once Today's Schedule / Calendar open tasks.
-          IconButton(
-            tooltip: 'Task (sample)',
-            icon: const Icon(Icons.event_note),
-            onPressed: () {
-              if (AppData.tasks.isEmpty) return;
-              Navigator.of(context).push(
+            onPressed: () async {
+              await Navigator.of(context).push(
                 MaterialPageRoute<void>(
-                  builder: (_) => TaskDetailsScreen(task: AppData.tasks.first),
+                  builder: (_) => const TodoScreen(),
                 ),
               );
+
+              if (mounted) {
+                setState(() {});
+              }
             },
           ),
+
+          // Add Task screen
+          IconButton(
+            tooltip: 'Add Task',
+            icon: const Icon(Icons.event_note),
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => const NewTask(),
+              ),
+            ),
+          ),
+
           // Settings screen
           IconButton(
             tooltip: 'Settings',
             icon: const Icon(Icons.settings),
-            onPressed: () {
-              Navigator.of(context).push(
-                MaterialPageRoute<void>(builder: (_) => const SettingsScreen()),
-              );
-            },
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => const SettingsScreen(),
+              ),
+            ),
           ),
         ],
       ),
 
-      body: Align(
-        alignment: Alignment.bottomCenter,
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              ElevatedButton(
-                onPressed: () {
-                  Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) => const TodaySchedule(),
-                    ),
-                  );
-                },
-                child: const Text('View Today\'s Tasks'),
-              ),
-              ElevatedButton(
-                onPressed: () {
-                  Navigator.of(context).push(
+      body: Column(
+        children: [
+          // Timeline
+          Expanded(
+            child: TimeTable(),
+          ),
+
+          // Bottom navigation buttons
+          Padding(
+            padding: const EdgeInsets.all(16),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                ElevatedButton(
+                  onPressed: () => Navigator.of(context).push(
                     MaterialPageRoute<void>(
                       builder: (_) => const CalenderScreen(),
                     ),
-                  );
-                },
-                child: const Text('Calendar'),
-              ),
-              ElevatedButton(
-                onPressed: () {
-                  Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) => const NewTask(),
-                    ),
-                  );
-                },
-                child: const Text('+  Add Tasks'),
-              ),
-            ],
+                  ),
+                  child: const Text('Calendar'),
+                ),
+              ],
+            ),
           ),
-        ),
+        ],
       ),
-      
     );
   }
 }
-
-  
