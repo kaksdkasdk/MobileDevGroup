@@ -1,0 +1,8 @@
+{
+    "C_Cpp.files.exclude": {
+    "**/linux/**": true
+  },
+  "files.exclude": {
+    "**/linux/**": true
+  }
+}
