@@ -1,0 +1,1 @@
+{"flutter":{"platforms":{"android":{"default":{"projectId":"dc-planner","appId":"1:553919886637:android:26c89098f06f5be558cfa4","fileOutput":"android/app/google-services.json"}},"dart":{"lib/firebase_options.dart":{"projectId":"dc-planner","configurations":{"android":"1:553919886637:android:26c89098f06f5be558cfa4","web":"1:553919886637:web:fb772d260505b83258cfa4"}}}}}}

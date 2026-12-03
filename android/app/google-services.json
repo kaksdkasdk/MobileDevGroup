@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "553919886637",
+    "project_id": "dc-planner",
+    "storage_bucket": "dc-planner.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:553919886637:android:26c89098f06f5be558cfa4",
+        "android_client_info": {
+          "package_name": "com.example.personal_calander"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCRGZZSiuzSg0UfqKkU7LthIhq-qfrLu3w"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
