@@ -1,9 +1,13 @@
 import 'package:flutter/material.dart';
 import '../classes/app_data.dart';
+import '../classes/format.dart';
 import '../classes/task_object.dart';
+import '../widgets/animated_progress.dart';
+import 'new_task.dart';
 
 // ===== TASK SCREEN =====
-// Shows one task's details. The user can mark it done, edit it, or postpone it.
+// Shows one task's details. The user can mark it done, edit it, postpone it,
+// update the progress of a long project, or delete it.
 // Open it with:
 //   Navigator.push(context, MaterialPageRoute(
 //       builder: (_) => TaskDetailsScreen(task: myTask)));
@@ -17,32 +21,10 @@ class TaskDetailsScreen extends StatefulWidget {
 }
 
 class _TaskDetailsScreenState extends State<TaskDetailsScreen> {
-  static const List<String> _weekdays = [
-    'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'
-  ];
-  static const List<String> _months = [
-    'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
-    'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'
-  ];
-
   TaskObject get task => widget.task;
 
-  DateTime get _start =>
-      DateTime(task.year, task.month, task.day, task.hour, task.minute);
-
-  DateTime get _end => _start.add(Duration(minutes: task.timeAllocated));
-
-  String _formatDate(DateTime d) =>
-      '${_weekdays[d.weekday - 1]}, ${_months[d.month - 1]} ${d.day}, ${d.year}';
-
-  String _formatTime(DateTime d) =>
-      '${d.hour}:${d.minute.toString().padLeft(2, '0')}';
-
-  String get _notificationText {
-    if (!task.notification) return 'Off';
-    if (task.notificationTime == 0) return 'At start time';
-    return '${task.notificationTime} min before';
-  }
+  String get _notificationText =>
+      task.notification ? reminderText(task.notificationTime) : 'Off';
 
   void _showMessage(String text) {
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
@@ -50,98 +32,168 @@ class _TaskDetailsScreenState extends State<TaskDetailsScreen> {
 
   // Mark done / not done
   void _toggleDone() {
-    setState(() => task.done = !task.done);
+    setState(() {
+      task.done = !task.done;
+      if (task.done && task.progrssBar) task.progress = 100;
+    });
+    AppData.saveTask(task);
     _showMessage(task.done ? 'Marked as done' : 'Marked as not done');
   }
 
   // Move the task later by the default postpone length from Settings
   void _postpone() {
-    final DateTime newStart =
-        _start.add(Duration(minutes: AppData.defaultPostponeMinutes));
-    setState(() {
-      task.year = newStart.year;
-      task.month = newStart.month;
-      task.day = newStart.day;
-      task.hour = newStart.hour;
-      task.minute = newStart.minute;
-    });
+    final DateTime newStart = AppData.postponeTask(task);
+    setState(() {});
     _showMessage(
-        'Postponed ${AppData.defaultPostponeMinutes} min to ${_formatTime(newStart)}');
+        'Postponed ${AppData.defaultPostponeMinutes} min to ${formatTime(newStart)}');
   }
 
-  // Opens a small box to change the title and notes
+  // Opens the full editor (the New Task screen in edit mode)
   Future<void> _edit() async {
-    final ({String title, String notes})? result =
-        await showDialog<({String title, String notes})>(
-      context: context,
-      builder: (_) => _EditTaskDialog(title: task.title, notes: task.notes),
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => NewTask(task: task)),
     );
-    if (result == null || !mounted) return;
-    setState(() {
-      task.title = result.title;
-      task.notes = result.notes;
-    });
-    _showMessage('Task updated');
+    if (mounted) setState(() {});
+  }
+
+  // Asks first, then deletes the task
+  Future<void> _delete() async {
+    final bool? confirm = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Delete task?'),
+        content: Text('"${task.title}" will be deleted.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+    if (confirm != true || !mounted) return;
+    AppData.deleteTask(task);
+    _showMessage('Task deleted');
+    Navigator.pop(context);
   }
 
   @override
   Widget build(BuildContext context) {
     final ColorScheme colors = Theme.of(context).colorScheme;
+    final DateTime start = taskStart(task);
+    final DateTime end = taskEnd(task);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Task')),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          Card(
-            margin: EdgeInsets.zero,
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  // Title and type tag
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          task.title,
-                          style: TextStyle(
-                            fontSize: 22,
-                            fontWeight: FontWeight.bold,
-                            decoration:
-                                task.done ? TextDecoration.lineThrough : null,
-                          ),
-                        ),
-                      ),
-                      Chip(label: Text(task.type.isEmpty ? 'Task' : task.type)),
-                    ],
-                  ),
-                  if (task.done)
-                    Text('Done ✓',
-                        style: TextStyle(
-                            color: colors.primary, fontWeight: FontWeight.bold)),
-                  const Divider(height: 24),
-                  _infoRow('Date', _formatDate(_start)),
-                  _infoRow('Time', '${_formatTime(_start)} – ${_formatTime(_end)}'),
-                  _infoRow('Allocated', '${task.timeAllocated} min'),
-                  _infoRow('Notification', _notificationText),
-                ],
-              ),
-            ),
-          ),
-          const SizedBox(height: 20),
-          const Text('NOTES',
-              style: TextStyle(fontWeight: FontWeight.bold, letterSpacing: 1)),
-          const SizedBox(height: 8),
-          Card(
-            margin: EdgeInsets.zero,
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Text(task.notes.isEmpty ? 'No notes' : task.notes),
-            ),
+      appBar: AppBar(
+        title: const Text('Task'),
+        actions: [
+          IconButton(
+            tooltip: 'Delete task',
+            icon: const Icon(Icons.delete_outline),
+            onPressed: _delete,
           ),
         ],
+      ),
+      body: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 600),
+          child: ListView(
+            padding: const EdgeInsets.all(16),
+            children: [
+              Card(
+                margin: EdgeInsets.zero,
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      // Title and type tag
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              task.title,
+                              style: TextStyle(
+                                fontSize: 22,
+                                fontWeight: FontWeight.bold,
+                                decoration: task.done
+                                    ? TextDecoration.lineThrough
+                                    : null,
+                              ),
+                            ),
+                          ),
+                          Chip(
+                              label:
+                                  Text(task.type.isEmpty ? 'Task' : task.type)),
+                        ],
+                      ),
+                      if (task.done)
+                        Text('Done ✓',
+                            style: TextStyle(
+                                color: colors.primary,
+                                fontWeight: FontWeight.bold)),
+                      const Divider(height: 24),
+                      _infoRow('Date', formatDateShort(start)),
+                      _infoRow('Time', '${formatTime(start)} – ${formatTime(end)}'),
+                      _infoRow('Allocated', formatMinutes(task.timeAllocated)),
+                      _infoRow('Notification', _notificationText),
+                    ],
+                  ),
+                ),
+              ),
+
+              // Progress (only for long projects)
+              if (task.progrssBar) ...[
+                const SizedBox(height: 20),
+                Text('PROGRESS: ${task.progress}%',
+                    style: const TextStyle(
+                        fontWeight: FontWeight.bold, letterSpacing: 1)),
+                const SizedBox(height: 8),
+                Card(
+                  margin: EdgeInsets.zero,
+                  child: Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Column(
+                      children: [
+                        AnimatedProgressBar(value: task.progress / 100),
+                        Slider(
+                          value: task.progress.toDouble(),
+                          min: 0,
+                          max: 100,
+                          divisions: 20,
+                          label: '${task.progress}%',
+                          onChanged: (value) =>
+                              setState(() => task.progress = value.round()),
+                          // Save when the user lets go
+                          onChangeEnd: (_) => AppData.saveTask(task),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+
+              const SizedBox(height: 20),
+              const Text('NOTES',
+                  style: TextStyle(fontWeight: FontWeight.bold, letterSpacing: 1)),
+              const SizedBox(height: 8),
+              Card(
+                margin: EdgeInsets.zero,
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: SizedBox(
+                    width: double.infinity,
+                    child: Text(task.notes.isEmpty ? 'No notes' : task.notes),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
 
       // Buttons at the bottom
@@ -195,68 +247,6 @@ class _TaskDetailsScreenState extends State<TaskDetailsScreen> {
           Text(value, style: const TextStyle(fontWeight: FontWeight.w600)),
         ],
       ),
-    );
-  }
-}
-
-// The pop-up box used by Edit
-class _EditTaskDialog extends StatefulWidget {
-  final String title;
-  final String notes;
-
-  const _EditTaskDialog({required this.title, required this.notes});
-
-  @override
-  State<_EditTaskDialog> createState() => _EditTaskDialogState();
-}
-
-class _EditTaskDialogState extends State<_EditTaskDialog> {
-  late final TextEditingController _titleController =
-      TextEditingController(text: widget.title);
-  late final TextEditingController _notesController =
-      TextEditingController(text: widget.notes);
-
-  @override
-  void dispose() {
-    _titleController.dispose();
-    _notesController.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return AlertDialog(
-      title: const Text('Edit task'),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          TextField(
-            controller: _titleController,
-            decoration: const InputDecoration(labelText: 'Task'),
-          ),
-          const SizedBox(height: 12),
-          TextField(
-            controller: _notesController,
-            decoration: const InputDecoration(labelText: 'Notes'),
-            maxLines: 3,
-          ),
-        ],
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: const Text('Cancel'),
-        ),
-        FilledButton(
-          onPressed: () {
-            final String title = _titleController.text.trim();
-            if (title.isEmpty) return;
-            Navigator.pop(context,
-                (title: title, notes: _notesController.text.trim()));
-          },
-          child: const Text('Save'),
-        ),
-      ],
     );
   }
 }
